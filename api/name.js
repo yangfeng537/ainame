@@ -95,12 +95,17 @@ module.exports = async function handler(req, res) {
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
       try {
         const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-        const { error } = await supabase.from('name_history').insert({
+        const baseRecord = {
           user_requirement: requirement.trim(),
           name_result: nameResult,
           model_name: config.model,
-          style: styleKey,
-        });
+        };
+        // 优先写入风格列；若旧表还没有 style 列，自动降级为原四列结构再写一次
+        let insertPayload = { ...baseRecord, style: styleKey };
+        let { error } = await supabase.from('name_history').insert(insertPayload);
+        if (error && /style|column/i.test(error.message || '')) {
+          ({ error } = await supabase.from('name_history').insert(baseRecord));
+        }
         if (error) {
           res.write(`event: note\ndata: ${JSON.stringify({ message: `名字已生成，但保存历史失败：${error.message}` })}\n\n`);
         }
