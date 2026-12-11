@@ -1,27 +1,10 @@
 // ============================================
-// api/name.js — AI 起名接口（阶段2：多模型切换 modelConfigMap）
+// api/name.js — AI 起名接口（多模型切换 + 风格选择 + 流式输出 + 历史留存）
 // 练习三：AI 起名平台
-// 加新模型 = 在 modelConfigMap 里加一项配置，调用代码一行都不用改
-// 密钥全部从环境变量读取，不写死在代码里
 // ============================================
 const { createClient } = require('@supabase/supabase-js');
 require('dotenv').config();
-
-// ---- 模型配置表：每个模型的地址、密钥、模型名集中在这里 ----
-const modelConfigMap = {
-  doubao: {
-    baseUrl: process.env.DOUBAO_BASE_URL || 'https://ark.cn-beijing.volces.com/api/v1',
-    apiKey: process.env.DOUBAO_API_KEY,
-    model: process.env.DOUBAO_MODEL || 'doubao-seed-2-1-turbo-260628',
-    extraBody: { thinking: { type: 'disabled' } }, // 豆包2.1系：关闭思考链，回答直接出
-  },
-  deepseek: {
-    baseUrl: process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com/v1',
-    apiKey: process.env.DEEPSEEK_API_KEY,
-    model: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
-    extraBody: {},
-  },
-};
+const { modelConfigMap, styleGuide } = require('./_config');
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY;
@@ -33,27 +16,29 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method Not Allowed' });
   }
 
-  // 2) 读取用户输入：起名需求 + 选择的模型
-  const { requirement, model } = req.body || {};
+  // 2) 读取用户输入：起名需求 + 选择的模型 + 风格倾向
+  const { requirement, model, style } = req.body || {};
   if (!requirement || !requirement.trim()) {
     return res.status(400).json({ error: '请输入起名需求' });
   }
+  const styleKey = styleGuide[style] ? style : 'none';
 
-  // 3) 按模型名查配置表，拿到这家模型的地址/密钥/模型 ID
+  // 3) 按模型名查配置表，拿到这家模型的地址 / 密钥 / 模型 ID
   const config = modelConfigMap[model];
   if (!config) {
     return res.status(400).json({ error: `未知模型：${model}，可选：${Object.keys(modelConfigMap).join('、')}` });
   }
   if (!config.apiKey) {
-    return res.status(400).json({ error: `模型 ${model} 还没配置密钥（环境变量缺失）` });
+    return res.status(400).json({ error: `模型 ${config.label} 还没配置密钥（环境变量缺失）` });
   }
 
   // 4) 组装提示词
   const systemPrompt =
     '你是一位专业的起名专家，擅长结合文化内涵、寓意、音韵为不同对象起名。' +
-    '回答必须使用简体中文，格式清晰。';
+    '回答必须使用简体中文，格式清晰，条理分明。';
   const userPrompt =
     `用户的需求是：${requirement.trim()}。\n` +
+    `风格倾向：${styleGuide[styleKey]}\n` +
     '请为这个需求提供 3 组名字方案，每组包含：\n' +
     '1. 名字\n' +
     '2. 寓意解释（一句话，说清含义和出处）\n' +
@@ -105,7 +90,7 @@ module.exports = async function handler(req, res) {
       res.write(chunk);
     }
 
-    // 8) 流结束后存 Supabase：需求 + 结果 + 模型
+    // 8) 流结束后存 Supabase：需求 + 结果 + 模型 + 风格
     const nameResult = parseSSE(raw);
     if (SUPABASE_URL && SUPABASE_ANON_KEY) {
       try {
@@ -114,6 +99,7 @@ module.exports = async function handler(req, res) {
           user_requirement: requirement.trim(),
           name_result: nameResult,
           model_name: config.model,
+          style: styleKey,
         });
         if (error) {
           res.write(`event: note\ndata: ${JSON.stringify({ message: `名字已生成，但保存历史失败：${error.message}` })}\n\n`);
