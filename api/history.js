@@ -20,9 +20,10 @@ module.exports = async function handler(req, res) {
 
   try {
     const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    // select('*') 兼容新旧表结构：有 style 列就一并返回，没有也不报错
     const { data, error } = await supabase
       .from('name_history')
-      .select('id, user_requirement, name_result, model_name, style, created_at')
+      .select('*')
       .order('created_at', { ascending: false })
       .limit(20);
 
