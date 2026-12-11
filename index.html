@@ -6,101 +6,251 @@
   <title>AI 起名平台</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    :root {
+      --purple: #6d5dfc;
+      --purple-dark: #5a4ae0;
+      --ink: #1f2430;
+      --muted: #6b7280;
+      --line: #e6e8f0;
+      --bg: linear-gradient(160deg, #667eea 0%, #764ba2 100%);
+    }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-      background: linear-gradient(160deg, #f5f7fa 0%, #e8edf3 100%);
-      min-height: 100vh; color: #1f2937;
+      background: var(--bg);
+      min-height: 100vh; color: var(--ink);
+      position: relative; overflow-x: hidden;
     }
-    .container { max-width: 720px; margin: 0 auto; padding: 44px 20px; }
-    .logo { font-size: 15px; font-weight: 700; color: #0d9488; letter-spacing: 2px; }
-    h1 { font-size: 26px; margin-top: 10px; }
-    .sub { color: #6b7280; margin-top: 6px; font-size: 14px; }
+    body::before, body::after {
+      content: ""; position: fixed; border-radius: 50%; filter: blur(60px); opacity: .45; z-index: 0;
+    }
+    body::before { width: 320px; height: 320px; background: #9d8cff; top: -80px; left: -60px; }
+    body::after { width: 300px; height: 300px; background: #5ec8ff; bottom: -90px; right: -50px; }
+
+    .container { max-width: 1080px; margin: 0 auto; padding: 40px 20px 56px; position: relative; z-index: 1; }
+
+    /* 顶部 */
+    .hero { text-align: center; color: #fff; margin-bottom: 28px; }
+    .logo { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; letter-spacing: 3px; opacity: .92; }
+    .hero h1 { font-size: 30px; margin-top: 12px; letter-spacing: 1px; }
+    .hero .sub { margin-top: 8px; font-size: 14px; opacity: .88; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+    .badge { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.28); padding: 5px 12px; border-radius: 999px; font-size: 12.5px; backdrop-filter: blur(6px); }
+
+    /* 双栏布局 */
+    .grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
     .card {
-      background: #fff; border-radius: 14px; box-shadow: 0 6px 24px rgba(31,41,55,.08);
-      padding: 24px; margin-top: 22px;
+      background: rgba(255,255,255,.94); border-radius: 18px; box-shadow: 0 12px 34px rgba(31,36,48,.18);
+      padding: 24px; backdrop-filter: blur(10px);
     }
+    .card h2 { font-size: 16px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; }
+    .card h2 .count { font-size: 12px; color: var(--muted); font-weight: 500; }
+
+    label.field-label { display: block; font-size: 13px; font-weight: 600; color: #374151; margin: 14px 0 8px; }
     textarea {
-      width: 100%; min-height: 68px; padding: 12px 14px; font-size: 15px; line-height: 1.6;
-      border: 1px solid #d1d5db; border-radius: 10px; resize: vertical; outline: none; font-family: inherit;
+      width: 100%; min-height: 76px; padding: 12px 14px; font-size: 15px; line-height: 1.6;
+      border: 1px solid var(--line); border-radius: 12px; resize: vertical; outline: none; font-family: inherit; background: #fff;
     }
-    textarea:focus { border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,.12); }
-    .row { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; gap: 12px; }
-    .model-tag { font-size: 13px; color: #6b7280; }
-    .model-tag b { color: #0d9488; }
+    textarea:focus { border-color: var(--purple); box-shadow: 0 0 0 3px rgba(109,93,252,.14); }
+
+    /* 风格 chips */
+    .chips { display: flex; flex-wrap: wrap; gap: 10px; }
+    .chip {
+      border: 1px solid var(--line); background: #fff; color: #374151; border-radius: 999px;
+      padding: 8px 15px; font-size: 13.5px; cursor: pointer; transition: all .18s;
+    }
+    .chip:hover { border-color: var(--purple); color: var(--purple); }
+    .chip.active { background: var(--purple); border-color: var(--purple); color: #fff; }
+
+    .select-row { display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap; }
     .model-select {
-      font-size: 14px; padding: 8px 10px; border-radius: 8px;
-      border: 1px solid #d1d5db; background: #fff; color: #1f2937; outline: none; cursor: pointer;
+      flex: 1; min-width: 180px; font-size: 14px; padding: 10px 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: #fff; color: var(--ink); outline: none; cursor: pointer;
     }
-    .model-select:focus { border-color: #0d9488; }
+    .model-select:focus { border-color: var(--purple); }
+
+    .actions { display: flex; gap: 12px; margin-top: 18px; flex-wrap: wrap; }
     button {
-      background: #0d9488; color: #fff; border: none; padding: 10px 24px; font-size: 15px;
-      border-radius: 10px; cursor: pointer; font-weight: 600; transition: background .2s; white-space: nowrap;
+      border: none; cursor: pointer; font-weight: 600; border-radius: 12px; transition: all .18s;
+      font-family: inherit;
     }
-    button:hover { background: #0f766e; }
-    button:disabled { background: #9ca3af; cursor: not-allowed; }
-    #status { font-size: 13px; margin-top: 10px; min-height: 18px; color: #0d9488; }
+    .btn-primary { background: var(--purple); color: #fff; padding: 11px 26px; font-size: 15px; }
+    .btn-primary:hover { background: var(--purple-dark); }
+    .btn-primary:disabled { background: #b9b3e8; cursor: not-allowed; }
+    .btn-ghost { background: #f1f0fb; color: var(--purple); padding: 11px 18px; font-size: 14px; }
+    .btn-ghost:hover { background: #e7e4fb; }
+    .btn-ghost:disabled { color: #b6b2cc; cursor: not-allowed; }
+
+    #status { font-size: 13px; margin-top: 12px; min-height: 18px; color: var(--purple); }
     #status.error { color: #b91c1c; }
+    #status.note { color: #b45309; }
+
     #output {
-      margin-top: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.8; font-size: 15px;
-      background: #fafafa; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px;
-      min-height: 120px; max-height: 480px; overflow-y: auto;
+      margin-top: 14px; white-space: pre-wrap; word-break: break-word; line-height: 1.8; font-size: 14.5px;
+      background: #f8f7ff; border: 1px solid #ece9fb; border-radius: 14px; padding: 16px;
+      min-height: 150px; max-height: 420px; overflow-y: auto;
     }
     #output:empty::before { content: "起名结果会在这里一个字一个字地显示出来……"; color: #9ca3af; }
-    .note { color: #b45309; }
+
+    /* 历史列表 */
+    .history-list { display: flex; flex-direction: column; gap: 14px; max-height: 560px; overflow-y: auto; }
+    .empty { color: var(--muted); font-size: 13.5px; text-align: center; padding: 34px 10px; }
+    .h-item { border: 1px solid var(--line); border-radius: 14px; padding: 14px; background: #fff; transition: box-shadow .18s; }
+    .h-item:hover { box-shadow: 0 6px 18px rgba(31,36,48,.1); }
+    .h-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .h-tag { background: #f1f0fb; color: var(--purple); border-radius: 6px; padding: 2px 8px; font-weight: 600; }
+    .h-style { background: #eef7f0; color: #15803d; border-radius: 6px; padding: 2px 8px; }
+    .h-req { font-size: 14px; font-weight: 600; margin: 8px 0 6px; }
+    .h-result { font-size: 13px; color: #4b5563; line-height: 1.7; white-space: pre-wrap; word-break: break-word; }
+    .h-result.collapsed { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+    .h-toggle { margin-top: 6px; font-size: 12.5px; color: var(--purple); background: none; padding: 0; }
+
+    /* toast */
+    #toast {
+      position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px);
+      background: rgba(31,36,48,.92); color: #fff; padding: 11px 20px; border-radius: 12px;
+      font-size: 14px; opacity: 0; pointer-events: none; transition: all .25s; z-index: 99;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="logo">AI NAMING</div>
-    <h1>AI 起名平台</h1>
-    <p class="sub">输入需求，AI 流式生成 3 组名字方案及寓意解释（练习三作业）</p>
-
-    <div class="card">
-      <textarea id="requirement" placeholder="例如：男孩、国风、简约；或者：科技公司起名、要国际化、朗朗上口"></textarea>
-      <div class="row">
-        <select id="modelSelect" class="model-select">
-          <option value="doubao">豆包（doubao-seed-2.1-turbo）</option>
-          <option value="deepseek">DeepSeek（deepseek-chat）</option>
-        </select>
-        <button id="btn">开始起名</button>
+    <div class="hero">
+      <div class="logo">✦ AI NAMING</div>
+      <h1>AI 起名平台</h1>
+      <p class="sub">输入需求，AI 流式生成 3 组名字方案及寓意解释（练习三作业）</p>
+      <div class="badges">
+        <span class="badge">多模型接入</span>
+        <span class="badge">流式生成</span>
+        <span class="badge">历史留存</span>
+        <span class="badge">豆包 · DeepSeek · 通义千问 · Kimi</span>
       </div>
-      <div id="status"></div>
-      <div id="output"></div>
+    </div>
+
+    <div class="grid">
+      <!-- 左：起名表单 -->
+      <div class="card">
+        <h2>起名需求</h2>
+
+        <textarea id="requirement" placeholder="例如：男孩、国风、温润文雅；或者：科技公司起名、要国际化、朗朗上口"></textarea>
+
+        <label class="field-label">风格倾向</label>
+        <div class="chips" id="styleChips">
+          <button type="button" class="chip active" data-style="none">不限</button>
+          <button type="button" class="chip" data-style="guofeng">国风</button>
+          <button type="button" class="chip" data-style="modern">现代简约</button>
+          <button type="button" class="chip" data-style="english">英文名字</button>
+        </div>
+
+        <label class="field-label">选择模型</label>
+        <div class="select-row">
+          <select id="modelSelect" class="model-select"></select>
+        </div>
+
+        <div class="actions">
+          <button id="btn" class="btn-primary">开始起名</button>
+          <button id="copyBtn" class="btn-ghost" disabled>复制结果</button>
+        </div>
+
+        <div id="status"></div>
+        <div id="output"></div>
+      </div>
+
+      <!-- 右：历史记录 -->
+      <div class="card">
+        <h2>起名历史 <span class="count" id="historyCount"></span></h2>
+        <div class="actions" style="margin-top:0;margin-bottom:14px;">
+          <button id="refreshBtn" class="btn-ghost">刷新历史</button>
+        </div>
+        <div id="historyList" class="history-list">
+          <div class="empty">加载中……</div>
+        </div>
+      </div>
     </div>
   </div>
 
+  <div id="toast"></div>
+
   <script>
     const btn = document.getElementById('btn');
+    const copyBtn = document.getElementById('copyBtn');
     const input = document.getElementById('requirement');
     const status = document.getElementById('status');
     const output = document.getElementById('output');
+    const modelSelect = document.getElementById('modelSelect');
+    const historyList = document.getElementById('historyList');
+    const historyCount = document.getElementById('historyCount');
+    const toast = document.getElementById('toast');
+
+    let currentStyle = 'none';
+    let modelLabelMap = {};
+
+    // 风格 chips 单选
+    document.getElementById('styleChips').addEventListener('click', (e) => {
+      const chip = e.target.closest('.chip');
+      if (!chip) return;
+      document.querySelectorAll('#styleChips .chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      currentStyle = chip.dataset.style;
+    });
+
+    // 初始化：拉模型列表 + 拉历史
+    init();
+
+    async function init() {
+      await loadModels();
+      await loadHistory();
+    }
+
+    async function loadModels() {
+      try {
+        const res = await fetch('/api/models');
+        const data = await res.json();
+        modelSelect.innerHTML = '';
+        (data.models || []).forEach((m) => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.configured ? `${m.label}（${m.model}）` : `${m.label}（未配置密钥）`;
+          if (!m.configured) opt.disabled = true;
+          modelSelect.appendChild(opt);
+          modelLabelMap[m.id] = m.label;
+        });
+      } catch (_) {
+        // 模型接口异常时给一个兜底选项
+        modelSelect.innerHTML = '<option value="doubao">豆包</option>';
+      }
+    }
 
     btn.addEventListener('click', start);
+    copyBtn.addEventListener('click', copyResult);
+    document.getElementById('refreshBtn').addEventListener('click', loadHistory);
 
     async function start() {
       const requirement = input.value.trim();
-      if (!requirement) { status.textContent = '请先输入起名需求'; return; }
+      if (!requirement) { showStatus('请先输入起名需求', 'error'); return; }
 
       btn.disabled = true;
+      copyBtn.disabled = true;
       status.className = '';
       status.textContent = 'AI 正在起名……';
       output.textContent = '';
 
       try {
-        const model = document.getElementById('modelSelect').value;
+        const model = modelSelect.value;
         const res = await fetch('/api/name', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ requirement, model })
+          body: JSON.stringify({ requirement, model, style: currentStyle })
         });
 
         if (!res.ok || !res.body) {
           const err = await res.json().catch(() => ({}));
-          showError('请求失败：' + (err.error || res.status));
+          showStatus('请求失败：' + (err.error || res.status), 'error');
           return;
         }
 
-        // 读取 SSE 流：边收边显示
         const reader = res.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '';
@@ -109,16 +259,17 @@
           const { done, value } = await reader.read();
           if (done) break;
           buffer += decoder.decode(value, { stream: true });
-          // SSE 事件之间以空行分隔，逐条处理
           const parts = buffer.split('\n\n');
           buffer = parts.pop();
           for (const part of parts) handleEvent(part);
         }
         if (buffer.trim()) handleEvent(buffer);
 
-        status.textContent = '生成完成，已写入历史记录';
+        if (!status.classList.contains('error')) status.textContent = '生成完成，已写入历史记录';
+        copyBtn.disabled = !output.textContent.trim();
+        await loadHistory();
       } catch (e) {
-        showError('网络异常：' + e.message);
+        showStatus('网络异常：' + e.message, 'error');
       } finally {
         btn.disabled = false;
       }
@@ -133,11 +284,10 @@
       }
       const data = dataLines.join('\n');
 
-      if (type === 'error') { showError(data); return; }
+      if (type === 'error') { showStatus(parseMessage(data), 'error'); return; }
       if (type === 'done') { return; }
-      if (type === 'note') { showNote(data); return; }
+      if (type === 'note') { showStatus(parseMessage(data), 'note'); return; }
 
-      // 普通分片格式：{"choices":[{"delta":{"content":"..."}}]}
       try {
         const json = JSON.parse(data);
         const delta = json.choices?.[0]?.delta?.content;
@@ -145,22 +295,79 @@
           output.textContent += delta;
           output.scrollTop = output.scrollHeight;
         }
-      } catch (_) { /* 忽略无法解析的行 */ }
+      } catch (_) {}
     }
 
-    function showNote(msg) {
-      const line = document.createElement('div');
-      line.className = 'note';
-      line.textContent = parseMessage(msg);
-      output.appendChild(line);
+    async function loadHistory() {
+      try {
+        const res = await fetch('/api/history');
+        if (!res.ok) { throw new Error(res.status); }
+        const data = await res.json();
+        renderHistory(data.history || []);
+      } catch (_) {
+        historyList.innerHTML = '<div class="empty">历史记录暂不可用（数据库未配置或连接失败）</div>';
+        historyCount.textContent = '';
+      }
     }
 
-    function showError(msg) {
-      status.className = 'error';
-      status.textContent = parseMessage(msg);
+    function renderHistory(list) {
+      historyCount.textContent = list.length ? `· 共 ${list.length} 条` : '';
+      if (!list.length) {
+        historyList.innerHTML = '<div class="empty">还没有起名记录，生成后会显示在这里</div>';
+        return;
+      }
+      historyList.innerHTML = '';
+      list.forEach((item) => {
+        const el = document.createElement('div');
+        el.className = 'h-item';
+        const label = modelLabelMap[item.model_name] || item.model_name;
+        const styleText = styleLabel(item.style);
+        const time = formatTime(item.created_at);
+        const result = escapeHtml(item.name_result || '');
+        el.innerHTML = `
+          <div class="h-meta">
+            <span class="h-tag">${escapeHtml(label)}</span>
+            <span class="h-style">${styleText}</span>
+            <span>${time}</span>
+          </div>
+          <div class="h-req">${escapeHtml(item.user_requirement || '')}</div>
+          <div class="h-result collapsed">${result}</div>
+          <button class="h-toggle">展开全文</button>`;
+        const resultBox = el.querySelector('.h-result');
+        const toggle = el.querySelector('.h-toggle');
+        toggle.addEventListener('click', () => {
+          const collapsed = resultBox.classList.toggle('collapsed');
+          toggle.textContent = collapsed ? '展开全文' : '收起';
+        });
+        historyList.appendChild(el);
+      });
     }
 
-    // data 可能是 JSON 字符串 {"message":"..."}，也可能是纯文本
+    function copyResult() {
+      const text = output.textContent.trim();
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('结果已复制到剪贴板');
+      }).catch(() => showToast('复制失败，请手动选择复制'));
+    }
+
+    function showStatus(msg, kind) {
+      status.className = kind || '';
+      status.textContent = msg;
+    }
+
+    function styleLabel(key) {
+      return { none: '不限', guofeng: '国风', modern: '现代简约', english: '英文名字' }[key] || '不限';
+    }
+
+    function formatTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (isNaN(d)) return iso;
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
     function parseMessage(data) {
       try {
         const obj = JSON.parse(data);
@@ -168,6 +375,20 @@
       } catch (_) {
         return data;
       }
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
     }
   </script>
 </body>
