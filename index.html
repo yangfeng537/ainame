@@ -106,6 +106,12 @@
     .h-result.collapsed { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
     .h-toggle { margin-top: 6px; font-size: 12.5px; color: var(--purple); background: none; padding: 0; }
 
+    .meta-row { display: flex; justify-content: flex-end; margin-top: 6px; font-size: 12px; color: var(--muted); }
+    .result-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 8px; font-size: 12.5px; color: var(--purple); }
+    .result-meta .rm-tag { background: #f1f0fb; border-radius: 6px; padding: 2px 9px; font-weight: 600; }
+    .filter-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .filter-row .model-select { flex: 0 160px; min-width: 140px; }
+
     /* toast */
     #toast {
       position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%) translateY(20px);
@@ -134,7 +140,8 @@
       <div class="card">
         <h2>起名需求</h2>
 
-        <textarea id="requirement" placeholder="例如：男孩、国风、温润文雅；或者：科技公司起名、要国际化、朗朗上口"></textarea>
+        <textarea id="requirement" maxlength="200" placeholder="例如：男孩、国风、温润文雅；或者：科技公司起名、要国际化、朗朗上口"></textarea>
+        <div class="meta-row"><span id="charCount">0/200</span></div>
 
         <label class="field-label">风格倾向</label>
         <div class="chips" id="styleChips">
@@ -152,16 +159,21 @@
         <div class="actions">
           <button id="btn" class="btn-primary">开始起名</button>
           <button id="copyBtn" class="btn-ghost" disabled>复制结果</button>
+          <button id="clearBtn" class="btn-ghost">清空结果</button>
         </div>
 
         <div id="status"></div>
+        <div id="resultMeta" class="result-meta"></div>
         <div id="output"></div>
       </div>
 
       <!-- 右：历史记录 -->
       <div class="card">
         <h2>起名历史 <span class="count" id="historyCount"></span></h2>
-        <div class="actions" style="margin-top:0;margin-bottom:14px;">
+        <div class="filter-row" style="margin-top:0;margin-bottom:14px;">
+          <select id="modelFilter" class="model-select">
+            <option value="">全部模型</option>
+          </select>
           <button id="refreshBtn" class="btn-ghost">刷新历史</button>
         </div>
         <div id="historyList" class="history-list">
@@ -183,9 +195,14 @@
     const historyList = document.getElementById('historyList');
     const historyCount = document.getElementById('historyCount');
     const toast = document.getElementById('toast');
+    const charCount = document.getElementById('charCount');
+    const clearBtn = document.getElementById('clearBtn');
+    const modelFilter = document.getElementById('modelFilter');
+    const resultMeta = document.getElementById('resultMeta');
 
     let currentStyle = 'none';
     let modelLabelMap = {};
+    let allHistory = [];
 
     // 风格 chips 单选
     document.getElementById('styleChips').addEventListener('click', (e) => {
@@ -225,7 +242,14 @@
 
     btn.addEventListener('click', start);
     copyBtn.addEventListener('click', copyResult);
+    clearBtn.addEventListener('click', clearResult);
+    modelFilter.addEventListener('change', renderHistory);
     document.getElementById('refreshBtn').addEventListener('click', loadHistory);
+
+    input.addEventListener('input', () => {
+      if (input.value.length > 200) input.value = input.value.slice(0, 200);
+      charCount.textContent = `${input.value.length}/200`;
+    });
 
     async function start() {
       const requirement = input.value.trim();
@@ -236,9 +260,12 @@
       status.className = '';
       status.textContent = 'AI 正在起名……';
       output.textContent = '';
+      resultMeta.textContent = '';
 
       try {
         const model = modelSelect.value;
+        const mLabel = modelLabelMap[model] || model;
+        resultMeta.innerHTML = `<span class="rm-tag">模型：${escapeHtml(mLabel)}</span><span class="rm-tag">风格：${styleLabel(currentStyle)}</span>`;
         const res = await fetch('/api/name', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -303,14 +330,28 @@
         const res = await fetch('/api/history');
         if (!res.ok) { throw new Error(res.status); }
         const data = await res.json();
-        renderHistory(data.history || []);
+        allHistory = data.history || [];
+        renderHistory();
       } catch (_) {
         historyList.innerHTML = '<div class="empty">历史记录暂不可用（数据库未配置或连接失败）</div>';
         historyCount.textContent = '';
       }
     }
 
-    function renderHistory(list) {
+    function renderHistory() {
+      const filter = modelFilter.value;
+      const list = allHistory.filter((item) => {
+        if (!filter) return true;
+        const label = modelLabelMap[item.model_name] || item.model_name;
+        return label === filter;
+      });
+      // 同步筛选下拉选项（按历史中出现过的模型去重）
+      const usedLabels = [...new Set(allHistory.map((h) => modelLabelMap[h.model_name] || h.model_name))];
+      const cur = modelFilter.value;
+      modelFilter.innerHTML = '<option value="">全部模型</option>' +
+        usedLabels.map((lb) => `<option value="${escapeHtml(lb)}">${escapeHtml(lb)}</option>`).join('');
+      modelFilter.value = cur;
+
       historyCount.textContent = list.length ? `· 共 ${list.length} 条` : '';
       if (!list.length) {
         historyList.innerHTML = '<div class="empty">还没有起名记录，生成后会显示在这里</div>';
@@ -349,6 +390,14 @@
       navigator.clipboard.writeText(text).then(() => {
         showToast('结果已复制到剪贴板');
       }).catch(() => showToast('复制失败，请手动选择复制'));
+    }
+
+    function clearResult() {
+      output.textContent = '';
+      status.textContent = '';
+      status.className = '';
+      resultMeta.textContent = '';
+      copyBtn.disabled = true;
     }
 
     function showStatus(msg, kind) {
